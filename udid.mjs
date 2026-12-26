@@ -22,7 +22,9 @@ export function GET(request) {
 }
 
 export async function POST(request) {
+  if (Number(request.headers.get("content-length") || 0) > 65536) return new Response("Too large", { status: 413 });
   const body = await request.text();
+  if (body.length > 65536) return new Response("Too large", { status: 413 });
   const udid = body.match(/<key>UDID<\/key>\s*<string>([A-Fa-f0-9-]{25,40})<\/string>/);
   if (!udid) return new Response("UDID not found", { status: 400 });
   const product = body.match(/<key>PRODUCT<\/key>\s*<string>(iP[A-Za-z]+[0-9]+,[0-9]+)<\/string>/);
