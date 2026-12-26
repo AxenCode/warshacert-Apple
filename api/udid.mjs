@@ -1,0 +1,32 @@
+// استخراج UDID على Vercel. لا تحفظ أي بيانات.
+export function GET(request) {
+  const url = new URL(request.url);
+  const profile = `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>PayloadContent</key><dict>
+<key>URL</key><string>${url.origin}/api/udid</string>
+<key>DeviceAttributes</key><array><string>UDID</string><string>PRODUCT</string></array>
+</dict>
+<key>PayloadOrganization</key><string>WarshaCert</string>
+<key>PayloadDisplayName</key><string>WarshaCert - UDID</string>
+<key>PayloadDescription</key><string>يرسل رقم UDID ونوع جهازك إلى WarshaCert لإتمام طلب الشهادة.</string>
+<key>PayloadIdentifier</key><string>ly.warshacert.udid</string>
+<key>PayloadUUID</key><string>${crypto.randomUUID()}</string>
+<key>PayloadType</key><string>Profile Service</string>
+<key>PayloadVersion</key><integer>1</integer>
+</dict></plist>`;
+  return new Response(profile, {
+    headers: { "Content-Type": "application/x-apple-aspen-config; charset=utf-8", "Cache-Control": "no-store" },
+  });
+}
+
+export async function POST(request) {
+  const body = await request.text();
+  const udid = body.match(/<key>UDID<\/key>\s*<string>([A-Fa-f0-9-]{25,40})<\/string>/);
+  if (!udid) return new Response("UDID not found", { status: 400 });
+  const product = body.match(/<key>PRODUCT<\/key>\s*<string>(iP[A-Za-z]+[0-9]+,[0-9]+)<\/string>/);
+  const device = product ? "&d=" + product[1] : "";
+  // iOS يتطلب تحويل 301
+  return Response.redirect(new URL(request.url).origin + "/#udid=" + udid[1] + device, 301);
+}
