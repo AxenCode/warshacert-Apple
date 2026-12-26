@@ -3,7 +3,9 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
 
-    if (url.pathname === "/udid.mobileconfig") {
+    const isApi = url.pathname === "/api/udid";
+
+    if (url.pathname === "/udid.mobileconfig" || (isApi && request.method === "GET")) {
       const profile = `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
@@ -24,12 +26,14 @@ export default {
       });
     }
 
-    if (url.pathname === "/receive" && request.method === "POST") {
+    if ((url.pathname === "/receive" || isApi) && request.method === "POST") {
       const body = await request.text();
       const udid = body.match(/<key>UDID<\/key>\s*<string>([A-Fa-f0-9-]{25,40})<\/string>/);
       if (!udid) return new Response("UDID not found", { status: 400 });
+      const product = body.match(/<key>PRODUCT<\/key>\s*<string>(iP[A-Za-z]+[0-9]+,[0-9]+)<\/string>/);
+      const device = product ? "&d=" + product[1] : "";
       // iOS يتطلب تحويل 301 ليفتح الموقع في Safari
-      return Response.redirect(url.origin + "/#udid=" + udid[1], 301);
+      return Response.redirect(url.origin + "/#udid=" + udid[1] + device, 301);
     }
 
     return env.ASSETS.fetch(request);
