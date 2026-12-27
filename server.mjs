@@ -69,7 +69,10 @@ async function sign(req, res) {
     const token = randomBytes(24).toString('hex'), out = join(OUT, token + '.ipa');
     try {
       // لا نطبع مخرجات الأداة أو كلمة السر في السجلات
-      await run(ZSIGN, ['-q', '-k', join(work, 'c.p12'), '-p', String(form.get('password') || ''), '-m', join(work, 'p.mobileprovision'), '-o', out, input], { timeout: 180000, cwd: work });
+      // إذا كان ملف التعريف لمعرّف محدد (ليس *) نضبط معرّف التطبيق ليطابقه
+      const appId = /<key>application-identifier<\/key>\s*<string>[A-Z0-9]+\.([^<]+)<\/string>/.exec(await readFile(join(work, 'p.mobileprovision'), 'latin1'))?.[1];
+      const bundle = appId && !appId.includes('*') ? ['-b', appId] : [];
+      await run(ZSIGN, [...bundle, '-q', '-k', join(work, 'c.p12'), '-p', String(form.get('password') || ''), '-m', join(work, 'p.mobileprovision'), '-o', out, input], { timeout: 180000, cwd: work });
       const info = JSON.parse((await run('python3', ['-I', '-c', INFO, out], { timeout: 30000 })).stdout);
       done.set(token, { file: out, info });
     } catch {
